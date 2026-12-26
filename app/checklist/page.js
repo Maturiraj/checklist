@@ -3,6 +3,7 @@ import { useState, useEffect, useRef } from 'react'
 import Link from 'next/link'
 import { isAiEndpointsEnabled } from '@/lib/config/featureFlags'
 import { ALL_SUBJECTS, SUBJECT_GROUPS, CHECKLIST_DATA, MATURA_DATE, MATURA_GODINA } from './data'
+import { nazivPredmeta, postaviRazinu, promijeniPredmet, razinaPredmeta, samoPredmeti, zapisIzPlana } from './izbor'
 import { useAuth } from '@/lib/hooks/useAuth'
 import { usePageTracking } from '@/lib/hooks/usePageTracking'
 import { createClient } from '@/lib/supabase/client'
@@ -128,13 +129,13 @@ function MilestoneToast({ data, onDone }) {
 }
 
 // ─── Subject Selector (onboarding + editor modal) ─────────────────────────────
-function SubjectSelector({ initial, onSave }) {
+function SubjectSelector({ initial, onSave, onCancel }) {
   const [selected, setSelected] = useState(initial || ['hrv'])
 
   function toggle(id) {
     const sub = ALL_SUBJECTS.find(s => s.id === id)
     if (sub?.required) return
-    setSelected(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id])
+    setSelected(prev => promijeniPredmet(prev, id))
   }
 
   return (
@@ -153,8 +154,9 @@ function SubjectSelector({ initial, onSave }) {
                 {groupSubs.map(s => {
                   const on = selected.includes(s.id)
                   return (
-                    <button key={s.id} type="button" onClick={() => toggle(s.id)} style={{
-                      display:'flex', alignItems:'center', gap:6, padding:'7px 14px', borderRadius:10,
+                    <div key={s.id} style={{display:'flex', gap:4}}>
+                    <button type="button" aria-pressed={on} onClick={() => toggle(s.id)} style={{
+                      minHeight:44, fontFamily:'var(--fb)', display:'flex', alignItems:'center', gap:6, padding:'7px 14px', borderRadius:10,
                       fontSize:13, fontWeight:600, cursor: s.required ? 'default' : 'pointer',
                       border:`1px solid ${on ? s.color+'66' : 'var(--bdr)'}`,
                       background: on ? `${s.color}18` : 'var(--s1)',
@@ -165,6 +167,18 @@ function SubjectSelector({ initial, onSave }) {
                       {s.label}
                       {s.required && <span style={{fontSize:9, fontWeight:700, letterSpacing:'.06em', opacity:.6, marginLeft:2}}>UVIJEK</span>}
                     </button>
+                    {on && s.razine.map(r => {
+                      const odabrana = razinaPredmeta(selected, s.id) === r
+                      return (
+                        <button key={r} type="button" aria-pressed={odabrana} aria-label={`${s.label}, razina ${r}`}
+                          onClick={() => setSelected(prev => postaviRazinu(prev, s.id, r))} style={{
+                            minWidth:44, minHeight:44, borderRadius:10, fontSize:13, fontWeight:700, cursor:'pointer', fontFamily:'var(--fb)',
+                            border:`1px solid ${odabrana ? s.color+'88' : 'var(--bdr)'}`, background: odabrana ? `${s.color}26` : 'var(--s1)',
+                            color: odabrana ? 'var(--text)' : 'var(--muted)',
+                          }}>{r}</button>
+                      )
+                    })}
+                    </div>
                   )
                 })}
               </div>
@@ -172,17 +186,17 @@ function SubjectSelector({ initial, onSave }) {
           )
         })}
 
-        <p style={{fontSize:12, color:'var(--muted)', margin:'4px 0 20px', fontStyle:'italic'}}>Nisi siguran/na? Preskoči i promijeni u bilo kada.</p>
+        <p style={{fontSize:12, color:'var(--muted)', margin:'4px 0 20px', fontStyle:'italic'}}>{onCancel ? 'Označene stavke ostaju spremljene i kad promijeniš predmete.' : 'Nisi siguran/na? Preskoči i odaberi kasnije.'}</p>
 
         <div style={{display:'flex', gap:10, justifyContent:'flex-end'}}>
-          <button type="button" onClick={() => onSave(['hrv'])} style={{
+          <button type="button" onClick={() => (onCancel ? onCancel() : onSave(['hrv']))} style={{
             padding:'9px 18px', borderRadius:10, border:'1px solid var(--bdr)',
             background:'none', color:'var(--muted)', cursor:'pointer', fontSize:13, fontFamily:'var(--fb)'
-          }}>Preskoči</button>
+          }}>{onCancel ? 'Odustani' : 'Preskoči'}</button>
           <button type="button" onClick={() => onSave(selected)} style={{
             padding:'9px 22px', borderRadius:10, border:'none',
             background:'#818cf8', color:'#fff', cursor:'pointer', fontSize:14, fontWeight:700, fontFamily:'var(--fb)'
-          }}>Potvrdi ({selected.length} predmeta) →</button>
+          }}>Potvrdi ({samoPredmeti(selected).length}) →</button>
         </div>
       </div>
     </div>
@@ -389,6 +403,7 @@ export default function Checklist() {
   const [shareDone,         setShareDone]         = useState(false)
   const [hydrated,          setHydrated]          = useState(false)
   const [showSubjectEditor, setShowSubjectEditor] = useState(false)
+  const [izPlana,           setIzPlana]           = useState(false)
   const [streak,            setStreak]            = useState({ count:0, lastDate:null, longest:0 })
   const [milestoneQueue,    setMilestoneQueue]    = useState([])
   const [syncStatus,        setSyncStatus]        = useState('idle') // 'idle'|'syncing'|'synced'|'error'
@@ -441,9 +456,11 @@ export default function Checklist() {
         setSyncStatus('syncing')
         try {
           const db = createClient()
-          const [progRes, confRes] = await Promise.all([
+          const [progRes, confRes, planRes] = await Promise.all([
             db.from('checklist_progress').select('item_id').eq('user_id', user.id),
             db.from('checklist_config').select('subjects,streak').eq('user_id', user.id).maybeSingle(),
+            db.from('study_plans').select('subjects').eq('user_id', user.id).eq('is_active', true)
+              .order('created_at', { ascending: false }).limit(1).maybeSingle(),
           ])
 
           if (progRes.data) {
@@ -470,11 +487,16 @@ export default function Checklist() {
             try { localStorage.setItem(LS_CHECKED, JSON.stringify(dbChecked)) } catch {}
           }
 
+          // Aktivni plan ima prednost, da oba mjesta prikazuju iste predmete.
+          const planPredmeti = zapisIzPlana(planRes.data?.subjects)
+          const zapis = planPredmeti.length ? planPredmeti : confRes.data?.subjects
+          setIzPlana(planPredmeti.length > 0)
+          if (zapis) {
+            setSubjects(zapis)
+            try { localStorage.setItem(LS_SUBJECTS, JSON.stringify(zapis)) } catch {}
+          }
+
           if (confRes.data) {
-            if (confRes.data.subjects) {
-              setSubjects(confRes.data.subjects)
-              try { localStorage.setItem(LS_SUBJECTS, JSON.stringify(confRes.data.subjects)) } catch {}
-            }
             if (confRes.data.streak) {
               setStreak(confRes.data.streak)
               try { localStorage.setItem(LS_STREAK, JSON.stringify(confRes.data.streak)) } catch {}
@@ -549,7 +571,7 @@ export default function Checklist() {
       if (streakBonus) { bxpDelta += 100; nb.streakAwarded = streakMilestone }
 
       // +500: first time reaching 100% (one-time)
-      const currSubs   = subjects || ['hrv']
+      const currSubs   = samoPredmeti(subjects || ['hrv'])
       const allVis     = CHECKLIST_DATA.flatMap(c => c.stavke.filter(s => isVisible(s, currSubs) && (!s.pro || isPro)))
       const currPctVal = allVis.length ? Math.round(allVis.filter(s => checked[s.id]).length      / allVis.length * 100) : 0
       const nextPctVal = allVis.length ? Math.round(allVis.filter(s => nextChecked[s.id]).length  / allVis.length * 100) : 0
@@ -666,7 +688,7 @@ export default function Checklist() {
   function collapseAll(){ setOpenCats({}) }
 
   async function shareProgress() {
-    const subs  = subjects || ['hrv']
+    const subs  = samoPredmeti(subjects || ['hrv'])
     const lines = [`Moja priprema: Drzavna matura ${MATURA_GODINA}.`, '']
     CHECKLIST_DATA.forEach(cat => {
       const vis  = cat.stavke.filter(s => isVisible(s, subs) && !s.pro)
@@ -698,7 +720,7 @@ export default function Checklist() {
     }
   }
 
-  const subs         = subjects || ['hrv']
+  const subs         = samoPredmeti(subjects || ['hrv'])
   const allDays      = daysUntil(MATURA_DATE)
   const visibleItems = CHECKLIST_DATA.flatMap(c => c.stavke.filter(s => isVisible(s, subs) && (!s.pro || isPro)))
   const totalChecked = visibleItems.filter(s => checked[s.id]).length
@@ -801,7 +823,7 @@ export default function Checklist() {
       {showKarta && <MaturaKartaModal subs={subs} checked={checked} level={level} totalXP={totalXP} pct={pct} allDays={allDays} onClose={() => setShowKarta(false)} />}
 
       {(subjects === null || showSubjectEditor) && (
-        <SubjectSelector initial={subs} onSave={saveSubjects} />
+        <SubjectSelector initial={subjects || ['hrv']} onSave={saveSubjects} onCancel={subjects === null ? null : () => setShowSubjectEditor(false)} />
       )}
 
       {/* ── Sticky mini progress bar ── */}
@@ -911,9 +933,11 @@ export default function Checklist() {
               )}
               <div style={{display:'flex',alignItems:'center',gap:7}}>
                 <span style={{fontSize:12,color:'var(--muted)'}}>
-                  Predmeti: <strong style={{color:'rgba(255,255,255,.6)'}}>{subs.map(id=>ALL_SUBJECTS.find(s=>s.id===id)?.label).filter(Boolean).join(', ')}</strong>
+                  Predmeti: <strong style={{color:'rgba(255,255,255,.6)'}}>{subs.map(id=>nazivPredmeta(subjects,id)).join(', ')}</strong>
                 </span>
-                <button type="button" onClick={()=>setShowSubjectEditor(true)} style={{background:'none',border:'1px solid var(--bdr)',borderRadius:6,padding:'2px 8px',fontSize:10,fontWeight:600,color:'var(--muted)',cursor:'pointer',fontFamily:'var(--fb)'}}>Uredi</button>
+                {izPlana
+                  ? <Link href="/plan-ucenja" style={{color:'#818cf8',fontSize:12,fontWeight:600,padding:'6px 0'}}>Promijeni u planu</Link>
+                  : <button type="button" onClick={()=>setShowSubjectEditor(true)} style={{background:'none',border:'1px solid var(--bdr)',borderRadius:6,padding:'2px 8px',fontSize:10,fontWeight:600,color:'var(--muted)',cursor:'pointer',fontFamily:'var(--fb)'}}>Uredi</button>}
               </div>
             </div>
 

@@ -10,29 +10,19 @@
  *                     a tekst upućuje gdje se objavljuje.
  */
 import kalendar from '@/content/termini/matura-2027.json'
+import { DISCERE_SUBJECTS } from '@/lib/discere/subject-registry'
 
 const ROK = kalendar.sessions.prvi
 const datumRijecima = iso => new Intl.DateTimeFormat('hr-HR', {
   timeZone:'UTC', day:'numeric', month:'long', year:'numeric',
 }).format(new Date(`${iso}T12:00:00Z`))
 
-export const ALL_SUBJECTS = [
-  { id:'hrv', label:'Hrvatski jezik', sym:'✍',  color:'#f87171', required:true,  group:'Obvezni' },
-  { id:'mat', label:'Matematika',     sym:'π',   color:'#818cf8', required:false, group:'Obvezni' },
-  { id:'kem', label:'Kemija',         sym:'⚗',  color:'#34d399', required:false, group:'Prirodoslovno' },
-  { id:'fiz', label:'Fizika',         sym:'⚡',  color:'#fbbf24', required:false, group:'Prirodoslovno' },
-  { id:'bio', label:'Biologija',      sym:'⊕',  color:'#2dd4bf', required:false, group:'Prirodoslovno' },
-  { id:'inf', label:'Informatika',    sym:'⌨',  color:'#a5b4fc', required:false, group:'Prirodoslovno' },
-  { id:'eng', label:'Engleski',       sym:'En', color:'#c084fc', required:false, group:'Strani jezici' },
-  { id:'nje', label:'Njemački',       sym:'De', color:'#a78bfa', required:false, group:'Strani jezici' },
-  { id:'fra', label:'Francuski',      sym:'Fr', color:'#60a5fa', required:false, group:'Strani jezici' },
-  { id:'geo', label:'Geografija',     sym:'◉',  color:'#38bdf8', required:false, group:'Društveno' },
-  { id:'pov', label:'Povijest',       sym:'📜', color:'#fb923c', required:false, group:'Društveno' },
-  { id:'soc', label:'Sociologija',    sym:'⚖',  color:'#e9b446', required:false, group:'Društveno' },
-  { id:'psi', label:'Psihologija',    sym:'🧠', color:'#c084fc', required:false, group:'Društveno' },
-]
+// Popis predmeta, grupe i razine dolaze iz zajedničkog registra.
+export const ALL_SUBJECTS = DISCERE_SUBJECTS.map(({ id, name, sym, color, group, levels }) => ({
+  id, label:name, sym, color, group, required:id === 'hrv', razine:levels.filter(r => r === 'A' || r === 'B'),
+}))
 
-export const SUBJECT_GROUPS = ['Obvezni', 'Prirodoslovno', 'Strani jezici', 'Društveno']
+export const SUBJECT_GROUPS = [...new Set(ALL_SUBJECTS.map(s => s.group))]
 
 // Prvi dan ispita ljetnog roka, u lokalnoj ponoći kao i daysUntil().
 export const MATURA_DATE = new Date(`${ROK.exams[0]}T00:00:00`)
