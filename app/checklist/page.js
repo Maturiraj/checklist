@@ -6,6 +6,7 @@ import { ALL_SUBJECTS, SUBJECT_GROUPS, CHECKLIST_DATA, MATURA_DATE, MATURA_GODIN
 import { useAuth } from '@/lib/hooks/useAuth'
 import { usePageTracking } from '@/lib/hooks/usePageTracking'
 import { createClient } from '@/lib/supabase/client'
+import { PLANS } from '@/lib/billing/plans'
 
 const LS_CHECKED  = 'maturiraj_checklist_v1'
 const LS_SUBJECTS = 'maturiraj_subjects_v1'
@@ -205,7 +206,7 @@ function ConversionModal({ onClose }) {
           ))}
         </div>
         <Link href="/pro" onClick={onClose} style={{width:'100%', display:'block', padding:'13px', borderRadius:12, background:'#fbbf24', color:'#07090F', fontWeight:800, fontSize:15, textDecoration:'none', textAlign:'center'}}>
-          Pogledaj planove — od 9,99 €/mj →
+          Pogledaj planove — od {PLANS.starter.priceLabel} →
         </Link>
         <button type="button" onClick={onClose} style={{background:'none', border:'none', fontSize:13, color:'var(--muted)', cursor:'pointer', fontFamily:'var(--fb)'}}>
           Možda kasnije
@@ -1230,7 +1231,7 @@ export default function Checklist() {
                             </div>
                             <div style={{position:'absolute', inset:0, display:'flex', alignItems:'center', padding:'0 16px', gap:8, background:'rgba(7,9,15,.7)', borderRadius:10, backdropFilter:'blur(2px)'}}>
                               <span style={{fontSize:10, fontWeight:800, color:'#fbbf24', background:'rgba(251,191,36,.14)', border:'1px solid rgba(251,191,36,.3)', borderRadius:6, padding:'2px 7px', flexShrink:0, letterSpacing:'.04em'}}>PRO</span>
-                              <span style={{fontSize:12, color:'var(--muted)', flex:1}}>Dostupno u Pro planu · <span style={{color:'#fbbf24', fontWeight:700}}>19,99 €/mj</span></span>
+                              <span style={{fontSize:12, color:'var(--muted)', flex:1}}>Dostupno u Pro planu · <span style={{color:'#fbbf24', fontWeight:700}}>{PLANS.pro.priceLabel}</span></span>
                               <Link href="/pro" onClick={e => e.stopPropagation()} style={{fontSize:11, fontWeight:700, padding:'5px 12px', borderRadius:8, background:'rgba(251,191,36,.15)', border:'1px solid rgba(251,191,36,.35)', color:'#fbbf24', textDecoration:'none', flexShrink:0}}>
                                 Otključaj →
                               </Link>
