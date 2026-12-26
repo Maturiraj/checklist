@@ -5,7 +5,16 @@
  *           [...]   = prikazuje se učenicima koji polažu BILO KOJI od navedenih predmeta (OR logika)
  *
  * pro: true         = PRO teaser stavka (zamagljena, zaključana za free korisnike)
+ *
+ * deadline          = samo rok iz službenog kalendara. Rok kojeg ondje nema ostaje null,
+ *                     a tekst upućuje gdje se objavljuje.
  */
+import kalendar from '@/content/termini/matura-2027.json'
+
+const ROK = kalendar.sessions.prvi
+const datumRijecima = iso => new Intl.DateTimeFormat('hr-HR', {
+  timeZone:'UTC', day:'numeric', month:'long', year:'numeric',
+}).format(new Date(`${iso}T12:00:00Z`))
 
 export const ALL_SUBJECTS = [
   { id:'hrv', label:'Hrvatski jezik', sym:'✍',  color:'#f87171', required:true,  group:'Obvezni' },
@@ -25,16 +34,17 @@ export const ALL_SUBJECTS = [
 
 export const SUBJECT_GROUPS = ['Obvezni', 'Prirodoslovno', 'Strani jezici', 'Društveno']
 
-// Pisani ispiti tipično kreću kraj svibnja/početak lipnja — datum je okvirni; provjeriti na ncvvo.hr
-export const MATURA_DATE = new Date('2026-05-26')
+// Prvi dan ispita ljetnog roka, u lokalnoj ponoći kao i daysUntil().
+export const MATURA_DATE = new Date(`${ROK.exams[0]}T00:00:00`)
+export const MATURA_GODINA = MATURA_DATE.getFullYear()
 
 export const CHECKLIST_DATA = [
   {
     id:'admin', label:'Administrativne obveze', color:'#f87171', sym:'📋',
     stavke:[
-      { id:'c01',  tekst:'Prijaviti se za državnu maturu na e-Dnevnik',                                  vazno:true,  deadline:'2026-02-15', subjects:null, action:{label:'Otvori e-Dnevnik →', href:'https://www.e-dnevnik.hr'} },
+      { id:'c01',  tekst:'Prijaviti se za državnu maturu na e-Dnevnik',                                  vazno:true,  deadline:ROK.registration[1], subjects:null, action:{label:'Otvori e-Dnevnik →', href:'https://www.e-dnevnik.hr'} },
       { id:'c02',  tekst:'Provjeriti potvrdu o prijavi ispita od razrednika',                             vazno:false, deadline:null,         subjects:null },
-      { id:'c03',  tekst:'Prijaviti studijske programe na Postani student',                               vazno:true,  deadline:'2026-07-01', subjects:null, action:{label:'postani-student.hr →', href:'https://www.postani-student.hr'} },
+      { id:'c03',  tekst:'Prijaviti studijske programe na Postani student (rok objavljuje Postani student)', vazno:true, deadline:null, subjects:null, action:{label:'postani-student.hr →', href:'https://www.postani-student.hr'} },
       { id:'c04',  tekst:'Pripremiti osobne dokumente za ispit (osobna iskaznica)',                       vazno:false, deadline:null,         subjects:null },
       { id:'c05',  tekst:'Provjeriti datum, sat i dvoranu svakog ispita na e-Dnevniku',                   vazno:true,  deadline:null,         subjects:null, action:{label:'Otvori e-Dnevnik →', href:'https://www.e-dnevnik.hr'} },
       { id:'c06',  tekst:'Prijaviti se za prijemne ispite (MEF, FER, KIF...) — svaki ima vlastiti rok',  vazno:true,  deadline:null,         subjects:null },
@@ -48,7 +58,7 @@ export const CHECKLIST_DATA = [
       { id:'c12',  tekst:'Riješiti stare ispitne zadatke iz arhive — min. 3 godine po predmetu',                          vazno:true,  deadline:null, subjects:null, action:{label:'Otvori Discere →',     href:'/discere'} },
       { id:'c16',  tekst:'Simulirati pravi ispit u vremenskim uvjetima — bez pomoći, bez prekida',                        vazno:true,  deadline:null, subjects:null, action:{label:'Otvori simulator →',   href:'/discere'} },
       { id:'c17',  tekst:'Pronaći svoje slabe točke i posvetiti im više vremena nego gradivu koje već znaš',              vazno:false, deadline:null, subjects:null },
-      { id:'c15',  tekst:'Provjeriti imate li pravo na prilagodbu ispita (produženo vrijeme, čitač...) i podnijeti zahtjev', vazno:false, deadline:'2026-03-01', subjects:null },
+      { id:'c15',  tekst:'Provjeriti imate li pravo na prilagodbu ispita (produženo vrijeme, čitač...) i podnijeti zahtjev — rok provjeri u školi', vazno:false, deadline:null, subjects:null },
       { id:'cP1',  tekst:'AI analizira tvoje greške iz Discere i kreira prilagođeni tjedni plan učenja',                  vazno:false, deadline:null, subjects:null, pro:true, action:{label:'Otključaj PRO →', href:'/pro'} },
     ]
   },
@@ -85,9 +95,9 @@ export const CHECKLIST_DATA = [
   {
     id:'nakons', label:'Nakon mature', color:'#2dcfbe', sym:'🏆',
     stavke:[
-      { id:'c40', tekst:'Provjeriti privremene rezultate na NCVVO servisu (~8. srpnja 2026.)',     vazno:false, deadline:'2026-07-08', subjects:null, action:{label:'ncvvo.hr →',            href:'https://www.ncvvo.hr'} },
-      { id:'c41', tekst:'Podnijeti prigovor na ocjenu u roku 2 dana od objave (ako imaš osnovu)', vazno:true,  deadline:'2026-07-10', subjects:null },
-      { id:'c42', tekst:'Upisati preferencije studija na Postani student prema rezultatima',       vazno:true,  deadline:'2026-07-15', subjects:null, action:{label:'postani-student.hr →', href:'https://www.postani-student.hr'} },
+      { id:'c40', tekst:`Provjeriti privremene rezultate na NCVVO servisu (${datumRijecima(ROK.preliminaryResults)})`, vazno:false, deadline:ROK.preliminaryResults, subjects:null, action:{label:'ncvvo.hr →',            href:'https://www.ncvvo.hr'} },
+      { id:'c41', tekst:'Podnijeti prigovor na ocjenu u roku 2 dana od objave (ako imaš osnovu)', vazno:true,  deadline:ROK.objectionDeadline, subjects:null },
+      { id:'c42', tekst:'Upisati preferencije studija na Postani student prema rezultatima (rok objavljuje Postani student)', vazno:true, deadline:null, subjects:null, action:{label:'postani-student.hr →', href:'https://www.postani-student.hr'} },
       { id:'c43', tekst:'Pratiti privremene i konačne rang-liste za upis',                         vazno:false, deadline:null,         subjects:null },
       { id:'c44', tekst:'Prijaviti se na upis u roku koji odredi fakultet',                        vazno:true,  deadline:null,         subjects:null },
       { id:'c45', tekst:'Proslaviti — zaslužio/la si! 🎉',                                         vazno:false, deadline:null,         subjects:null },

@@ -2,7 +2,7 @@
 import { useState, useEffect, useRef } from 'react'
 import Link from 'next/link'
 import { isAiEndpointsEnabled } from '@/lib/config/featureFlags'
-import { ALL_SUBJECTS, SUBJECT_GROUPS, CHECKLIST_DATA, MATURA_DATE } from './data'
+import { ALL_SUBJECTS, SUBJECT_GROUPS, CHECKLIST_DATA, MATURA_DATE, MATURA_GODINA } from './data'
 import { useAuth } from '@/lib/hooks/useAuth'
 import { usePageTracking } from '@/lib/hooks/usePageTracking'
 import { createClient } from '@/lib/supabase/client'
@@ -243,7 +243,7 @@ function drawKarta(canvas, { subs, checked, level, totalXP, pct, allDays }) {
   ctx.fillStyle = '#fff'; ctx.font = 'bold 17px system-ui,sans-serif'
   ctx.fillText('Maturiraj.hr', 48, 40)
   ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.font = '12px system-ui,sans-serif'
-  ctx.fillText('Priprema: Državna matura 2026.', 48, 56)
+  ctx.fillText(`Priprema: Državna matura ${MATURA_GODINA}.`, 48, 56)
 
   // Countdown chip
   if (allDays > 0) {
@@ -331,7 +331,7 @@ function MaturaKartaModal({ subs, checked, level, totalXP, pct, allDays, onClose
 
   function download() {
     const a = document.createElement('a')
-    a.download = 'moja-matura-2026.png'
+    a.download = `moja-matura-${MATURA_GODINA}.png`
     a.href = canvasRef.current.toDataURL('image/png')
     a.click()
     setDl(true); setTimeout(() => setDl(false), 2500)
@@ -667,7 +667,7 @@ export default function Checklist() {
 
   async function shareProgress() {
     const subs  = subjects || ['hrv']
-    const lines = ['Moja priprema: Drzavna matura 2026.', '']
+    const lines = [`Moja priprema: Drzavna matura ${MATURA_GODINA}.`, '']
     CHECKLIST_DATA.forEach(cat => {
       const vis  = cat.stavke.filter(s => isVisible(s, subs) && !s.pro)
       const done = vis.filter(s => checked[s.id]).length
@@ -730,7 +730,7 @@ export default function Checklist() {
 
   const allExpanded = CHECKLIST_DATA.every(c => !!openCats[c.id])
   const countdownLabel =
-    allDays > 0   ? `Do mature (okvirno): ${allDays} dana` :
+    allDays > 0   ? `Do ljetnog roka mature: ${allDays} dana` :
     allDays === 0 ? 'Danas je matura!' :
     null
 
@@ -864,7 +864,7 @@ export default function Checklist() {
             {/* Subtitle */}
             <p style={{fontSize:15,lineHeight:1.75,color:'var(--muted)',marginBottom:28,maxWidth:500,textAlign:'center',margin:'0 auto 28px'}}>
               {pct===0
-                ? 'Personalizirani checklist za maturu 2026. Počni s administrativnim obvezama.'
+                ? `Personalizirani checklist za maturu ${MATURA_GODINA}. Počni s administrativnim obvezama.`
                 : pct===100
                   ? `Sve stavke završene.${allDays>0?` Do ispita još ${allDays} dana — iskoristi ih za vježbu.`:''}`
                   : nextFocusItem
